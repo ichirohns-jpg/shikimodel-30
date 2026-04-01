@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>住まいと暮らしチェック｜志木モデル DX</title>
+    <style>
+        /* =========================================
+           1. デザイン設定（ここを変えるだけで見た目を一新）
+           ========================================= */
+        :root {
+            --shiki-green: #2f6b56;
+            --yt-red: #ff0000;
+            --line-green: #06c755;
+            --bg-soft: #f4f7f5;
+            --text-main: #333;
+            --shadow: 0 8px 30px rgba(0,0,0,0.1);
+        }
+
+        body { background: var(--bg-soft); font-family: -apple-system, sans-serif; margin: 0; padding: 20px 15px; color: var(--text-main); line-height: 1.6; }
+        .card { background: #fff; border-radius: 24px; box-shadow: var(--shadow); padding: 30px 20px; max-width: 500px; margin: auto; }
+        
+        /* ボタンコンポーネント */
+        .btn { display: flex; align-items: center; justify-content: center; width: 100%; border: none; border-radius: 16px; padding: 18px; font-size: 1.1rem; font-weight: bold; cursor: pointer; text-decoration: none; margin-bottom: 15px; color: #fff; transition: 0.2s; }
+        .btn:active { transform: scale(0.98); filter: brightness(0.9); }
+        
+        .btn-main { background: var(--shiki-green); box-shadow: 0 4px 0 #1e4638; }
+        .btn-yes { background: #e63946; box-shadow: 0 4px 0 #b91c1c; }
+        .btn-no { background: #94a3b8; box-shadow: 0 4px 0 #64748b; }
+        .btn-yt { background: var(--yt-red); box-shadow: 0 4px 0 #cc0000; }
+        .btn-line { background: var(--line-green); box-shadow: 0 4px 0 #05a346; }
+
+        .ai-box { background: #fff; border: 2px solid var(--shiki-green); border-radius: 16px; padding: 20px; margin: 20px 0; position: relative; }
+        .video-link { display: block; background: #f8f9fa; border: 1px solid #ddd; padding: 12px; margin-bottom: 8px; text-decoration: none; color: #333; border-radius: 10px; font-weight: bold; }
+        .video-link::before { content: "▶ "; color: var(--yt-red); }
+    </style>
+</head>
+<body>
+    <div id="app" class="card">
+        <h2 style="text-align:center;">システム起動中...</h2>
+    </div>
+
+<script>
+/**
+ * =========================================
+ * 2. 外部連携・定数設定（ここを直せばすぐ反映）
+ * =========================================
+ */
+const CONFIG = {
+    // 山口さんの完璧なGAS URL
+    GAS_URL: "https://script.google.com/macros/s/AKfycbw5E1wt0PB3bYwOLta2S4DZeXBkma6CPClA3QqW-81rop4iWyRm87eL8O27V_1nwAHxhg/exec",
+    YT_CH: "https://www.youtube.com/@%E5%BF%97%E6%9C%A8%E3%83%A2%E3%83%87%E3%83%AB",
+    LINE: "https://lin.ee/kf5lGQ5"
+};
+
+/**
+ * 3. [span_0](start_span)[span_1](start_span)診断データ（設計図 01, 03 準拠[span_0](end_span)[span_1](end_span)）
+ */
+const QUESTIONS = [
+    { cat: "住宅", text: "庭の手入れや外回りの片付けを負担に感じることがある" },
+    { cat: "住宅", text: "使っていない部屋や物置状態の場所がある" },
+    { cat: "住宅", text: "家の将来について家族との話し合いが不足している" },
+    { cat: "住宅", text: "書類（権利証等）の場所がすぐ分からない" },
+    { cat: "住宅", text: "今の家にあと何年住み続けるかイメージがない" },
+    { cat: "孤立", text: "近所に困りごとを気軽に頼める相手がいない" },
+    { cat: "孤立", text: "家族や親戚と連絡を取り合うのは数か月に一度だ" },
+    { cat: "孤立", text: "地域の行事や集まりなど、外出の機会が減っている" },
+    { cat: "孤立", text: "1日のうち、誰とも会話をしない日がよくある" },
+    { cat: "孤立", text: "体調が悪くなった時にすぐ連絡できる相手がない" },
+    { cat: "機能", text: "重い買い物袋を持って歩くのが疲れやすくなった" },
+    { cat: "機能", text: "階段や段差など、家の作りが不便に感じることがある" },
+    { cat: "機能", text: "ゴミ出しや掃除が少し面倒になり始めている" },
+    { cat: "機能", text: "電球交換や修繕など、家の維持管理を後回しにしている" },
+    { cat: "機能", text: "家の中で過ごす時間が長くなり、外出が億劫だ" },
+    { cat: "健康", text: "以前より疲れが取れにくいと感じることが増えた" },
+    { cat: "健康", text: "食事を簡単なものや同じ献立で済ませがちだ" },
+    { cat: "健康", text: "以前より、物忘れやうっかりが少し増えたと感じる" },
+    { cat: "健康", text: "楽しかった外出や趣味に関心が持てなくなった" },
+    { cat: "健康", text: "毎日飲んでいる薬の管理に不安を感じ始めている" },
+    { cat: "お金", text: "支払い管理や記帳を負担に感じることがある" },
+    { cat: "お金", text: "屋根や水回りの修理など、将来の維持費用が不安だ" },
+    { cat: "お金", text: "入院や施設入所が必要になった時の費用の目処がない" },
+    { cat: "お金", text: "通帳や印鑑の場所を自分以外誰も知らない" },
+    { cat: "お金", text: "知らない電話や訪問販売など、お金のトラブルが怖い" },
+    { cat: "終活", text: "急な体調不良時の連絡先を周囲と共有できていない" },
+    { cat: "終活", text: "家にある荷物や家財道具の整理が進んでいない" },
+    { cat: "終活", text: "自分の希望（医療や介護等）を書き残していない" },
+    { cat: "終活", text: "住み続けるかどうかの判断を先送りにしている" },
+    { cat: "終活", text: "これからの自分や家のことを相談できる専門家がない" }
+];
+
+/**
+ * 4. [span_2](start_span)判定ロジック（未来予測テンプレート 02 準拠[span_2](end_span)）
+ */
+const getPrediction = (score) => {
+    return score >= 15 
+        ? "【志木モデル予測】10年後に自宅が空き家化するリスクが68%以上に達します。早急な整理が必要です。" 
+        : "【志木モデル予測】現在は比較的安定していますが、3年以内に現状を整理することを推奨します。";
+};
+
+/**
+ * 5. 実行プログラム（クリーン・メンテナンス仕様）
+ */
+let state = { idx: 0, ans: [] };
+const app = document.getElementById("app");
+
+function render() {
+    if (state.idx === 0) {
+        app.innerHTML = `<h1>志木モデル DX</h1><p style="text-align:center;">30問の質問で10年後のリスクを予測</p><button class="btn btn-main" onclick="state.idx=1;render();">チェックを開始する</button>`;
+        return;
+    }
+    if (state.idx > 30) {
+        showResult();
+        return;
+    }
+    const q = QUESTIONS[state.idx - 1];
+    app.innerHTML = `
+        <div style="color:var(--shiki-green); font-weight:bold; margin-bottom:10px;">${state.idx} / 30 [${q.cat}]</div>
+        <div style="font-size:1.3rem; font-weight:bold; min-height:100px; margin-bottom:20px;">${q.text}</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+            <button class="btn btn-yes" onclick="save(1)">はい</button>
+            <button class="btn btn-no" onclick="save(0)">いいえ</button>
+        </div>
+        <button style="background:none; border:none; color:#999; width:100%; margin-top:20px;" onclick="state.idx--;state.ans.pop();render();">← ひとつ戻る</button>
+    `;
+}
+
+function save(v) { state.ans.push(v); state.idx++; render(); }
+
+async function showResult() {
+    app.innerHTML = `<h2 style="text-align:center;">AI解析中...</h2>`;
+    const total = state.ans.reduce((a, b) => a + b, 0);
+
+    // GASにデータを送信（完璧なGASへの最終報告）
+    fetch(CONFIG.GAS_URL, { method: "POST", body: JSON.stringify({ total, scores: state.ans }) }).catch(e => console.error(e));
+
+    app.innerHTML = `
+        <h1 style="text-align:center; margin-bottom:10px;">診断結果：${total}点</h1>
+        <div class="ai-box"><p style="font-weight:bold; color:#b91c1c;">${getPrediction(total)}</p></div>
+        <p style="font-size:0.95rem; margin-bottom:20px;"><b>社会福祉士をハブ</b>として、専門家（士業・医師・不動産等）との連携を開始しましょう。</p>
+        
+        <h3 style="font-size:1rem; margin-bottom:10px;">▼ 推奨動画</h3>
+        <a class="video-link" href="https://youtube.com/shorts/CqcBxdelzjg" target="_blank">① 変化は小さいうちに動く理由</a>
+        
+        <a class="btn btn-yt" href="${CONFIG.YT_CH}" target="_blank">YouTubeチャンネル登録</a>
+        <a class="btn btn-line" href="${CONFIG.LINE}" target="_blank">町内会LINEで相談する</a>
+        <button class="btn" style="background:#eee; color:#333;" onclick="location.reload()">最初からやり直す</button>
+    `;
+}
+
+render();
+</script>
+</body>
+</html>
